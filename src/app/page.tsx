@@ -47,11 +47,15 @@ const emptyState: InvoiceData = {
 
 export default function Home() {
   const { data: session, status } = useSession();
-  useEffect(() => {
-    if (status === "unauthenticated") clearInvoiceDrafts();
-  }, [status]);
   const userId = session?.user?.id;
   const email = session?.user?.email;
+  useEffect(() => {
+    if (status === "unauthenticated") clearInvoiceDrafts();
+    if (status === "authenticated" && (!userId || !email)) {
+      clearInvoiceDrafts();
+      void signOut({ callbackUrl: "/login" });
+    }
+  }, [status, userId, email]);
   if (status !== "authenticated" || !userId || !email) return <LoadingInvoice />;
   // Remount state when accounts change so one account cannot persist another's draft.
   return <InvoiceWorkspace key={userId} userId={userId} email={email} />;

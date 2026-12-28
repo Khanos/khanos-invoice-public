@@ -29,27 +29,28 @@ export function formatDate(dateString: string): string {
   return `${day}/${month}/${year}`;
 }
 
-/**
- * Calculate subtotal from line items (EUR)
- */
-export function calculateSubtotalEUR(
-  lineItems: { amountEUR: number }[]
-): number {
-  return lineItems.reduce((sum, item) => sum + item.amountEUR, 0);
+export function cents(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
-/**
- * Calculate tax amount
- */
-export function calculateTax(subtotal: number, taxRate: number): number {
-  return subtotal * (taxRate / 100);
+export function previewTax(subtotalEUR: number, taxRate: number) {
+  const taxAmountEUR = subtotalEUR * (taxRate / 100);
+  return { taxAmountEUR, totalEUR: subtotalEUR + taxAmountEUR };
 }
 
-/**
- * Calculate total
- */
-export function calculateTotal(subtotal: number, taxAmount: number): number {
-  return subtotal + taxAmount;
+export function calculateTotals(
+  items: readonly { amountEUR: number }[],
+  taxRate: number,
+  mode: "preview" | "persisted"
+) {
+  const sum = items.reduce((total, item) => total + item.amountEUR, 0);
+  if (mode === "preview") {
+    return { subtotalEUR: sum, ...previewTax(sum, taxRate) };
+  }
+
+  const subtotalEUR = cents(sum);
+  const taxAmountEUR = cents(subtotalEUR * taxRate / 100);
+  return { subtotalEUR, taxAmountEUR, totalEUR: cents(subtotalEUR + taxAmountEUR) };
 }
 
 /**
@@ -66,5 +67,5 @@ export function convertUSDToEUR(
   amountUSD: number,
   exchangeRate: number = 0.8511
 ): number {
-  return Math.round(amountUSD * exchangeRate * 100) / 100;
+  return cents(amountUSD * exchangeRate);
 }

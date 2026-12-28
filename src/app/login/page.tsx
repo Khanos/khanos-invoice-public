@@ -13,17 +13,16 @@ function LoginContent() {
   const searchParams = useSearchParams();
   
   const error = searchParams.get("error");
-  const callbackUrl = searchParams.get("callbackUrl") || "/";
 
   // Redirect to home if already authenticated
   useEffect(() => {
     if (status === "authenticated") {
-      router.push(callbackUrl);
+      router.replace("/");
     }
-  }, [status, router, callbackUrl]);
+  }, [status, router]);
 
   const handleGoogleSignIn = () => {
-    signIn("google", { callbackUrl });
+    signIn("google", { callbackUrl: "/" });
   };
 
   // Show loading state while checking session

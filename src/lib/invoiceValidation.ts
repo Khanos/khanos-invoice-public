@@ -1,3 +1,4 @@
+import { calculateTotals, cents } from "@/lib/utils";
 import type { InvoiceData } from "@/types/invoice";
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -23,8 +24,6 @@ export function isRecordId(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
-const cents = (value: number) => Math.round(value * 100) / 100;
-
 /** Validate untrusted writes and persist only the known invoice fields. */
 export function parseInvoiceData(value: unknown, draft = false): InvoiceData | null {
   if (!isObject(value)) return null;
@@ -34,10 +33,16 @@ export function parseInvoiceData(value: unknown, draft = false): InvoiceData | n
     !isText(value.invoiceNumber, 100) || (!draft && !value.invoiceNumber.trim()) ||
     !isDate(value.issueDate, draft) || !isDate(value.dueDate, true) ||
     !isObject(seller) || !isObject(client) ||
-    ![seller.name, seller.taxId, seller.email, seller.phone].every(v => isText(v, 320)) ||
+    !isText(seller.name, 320) ||
+    !isText(seller.taxId, 320) ||
+    !isText(seller.email, 320) ||
+    !isText(seller.phone, 320) ||
     !isText(seller.address) ||
     (seller.website !== undefined && !isText(seller.website)) ||
-    ![client.companyName, client.country, client.email, client.phone].every(v => isText(v, 320)) ||
+    !isText(client.companyName, 320) ||
+    !isText(client.country, 320) ||
+    !isText(client.email, 320) ||
+    !isText(client.phone, 320) ||
     !isText(client.address) ||
     !Array.isArray(lineItems) || lineItems.length < 1 || lineItems.length > 100 ||
     !Array.isArray(notes) || notes.length > 20 || !notes.every(v => isText(v)) ||
@@ -58,21 +63,19 @@ export function parseInvoiceData(value: unknown, draft = false): InvoiceData | n
       amountUSD: cents(item.amountUSD), amountEUR: cents(item.amountEUR) });
   }
 
-  const subtotalEUR = cents(items.reduce((sum, item) => sum + item.amountEUR, 0));
-  const taxAmountEUR = cents(subtotalEUR * value.taxRate / 100);
   return {
     title: value.title, invoiceNumber: value.invoiceNumber,
     issueDate: value.issueDate, dueDate: value.dueDate,
     seller: {
-      name: seller.name as string, address: seller.address, taxId: seller.taxId as string,
-      email: seller.email as string, phone: seller.phone as string,
-      ...(seller.website !== undefined ? { website: seller.website as string } : {}),
+      name: seller.name, address: seller.address, taxId: seller.taxId,
+      email: seller.email, phone: seller.phone,
+      ...(seller.website !== undefined ? { website: seller.website } : {}),
     },
     client: {
-      companyName: client.companyName as string, address: client.address,
-      country: client.country as string, email: client.email as string, phone: client.phone as string,
+      companyName: client.companyName, address: client.address,
+      country: client.country, email: client.email, phone: client.phone,
     },
     lineItems: items, taxRate: value.taxRate, exchangeRate: value.exchangeRate,
-    subtotalEUR, taxAmountEUR, totalEUR: cents(subtotalEUR + taxAmountEUR), notes: [...notes],
+    ...calculateTotals(items, value.taxRate, "persisted"), notes: [...notes],
   };
 }

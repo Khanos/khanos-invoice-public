@@ -5,7 +5,7 @@
 <!-- BEGIN:nextjs-agent-rules -->
 ## IMPORTANT: Next.js Version Notice
 
-This project uses **Next.js 16.3.8** with breaking changes from your training data.
+This project uses **Next.js 16.5.3** with breaking changes from your training data.
 Read the relevant guide in `node_modules/next/dist/docs/` before writing any code.
 Heed deprecation notices.
 <!-- END:nextjs-agent-rules -->
@@ -15,8 +15,8 @@ Heed deprecation notices.
 ## Project Overview
 
 An invoice generator with public Google registration, private per-account data, real-time preview and browser print/PDF export.
-- **Framework:** Next.js 16.3.8 (App Router)
-- **React:** 19.2.8
+- **Framework:** Next.js 16.5.3 (App Router)
+- **React:** 19.3.1
 - **Language:** TypeScript 5
 - **Styling:** Tailwind CSS 4
 - **Auth:** NextAuth (Google OAuth, JWT strategy, database-driven authorization)
@@ -61,7 +61,7 @@ src/
 │   ├── page.tsx            # Main invoice page
 │   └── globals.css         # Global styles + Tailwind
 ├── components/             # React components
-│   ├── InvoiceForm.tsx
+│   ├── invoice/InvoiceForm/index.tsx
 │   ├── InvoicePreview.tsx
 │   ├── InvoiceSelector.tsx # Dropdown to load saved invoices
 │   ├── SaveInvoiceButton.tsx
@@ -90,7 +90,7 @@ src/
 ## Code Style Guidelines
 
 ### File Naming
-- **Components:** PascalCase (`InvoiceForm.tsx`, `PrintButton.tsx`)
+- **Components:** PascalCase (`invoice/InvoiceForm/index.tsx`, `PrintButton.tsx`)
 - **Utilities/libs:** camelCase (`utils.ts`, `auth.ts`)
 - **Types:** camelCase (`invoice.ts`)
 
