@@ -109,7 +109,7 @@ test('validated writes recompute totals and strip unknown nested fields', async 
 for (const [label, mutate] of [
   ['missing seller', d => { delete d.seller; }],
   ['invalid date', d => { d.issueDate = '2026-02-30'; }],
-  ['empty title', d => { d.title = ' '; }],
+  ['non-text title', d => { d.title = 42; }],
   ['nonfinite amount', d => { d.lineItems[0].amountEUR = Infinity; }],
   ['string amount', d => { d.lineItems[0].amountEUR = '100'; }],
   ['invalid exchange rate', d => { d.exchangeRate = 0; }],
@@ -126,6 +126,15 @@ for (const [label, mutate] of [
     assert.equal(calls.filter(c => c[0] !== 'authorization').length, 0);
   });
 }
+
+test('blank title is allowed only on templates', async () => {
+  const { actions, routes, calls } = harness(active);
+  const data = { ...fixture(), title: ' ' };
+  assert.equal((await actions.saveInvoiceAction(data)).success, false);
+  assert.equal(calls.filter(c => c[0] !== 'authorization').length, 0);
+  assert.equal((await routes.PUT({ json: async () => data })).status, 200);
+  assert.equal(calls.at(-1)[0], 'defaults-write');
+});
 
 test('invalid invoice IDs and malformed JSON are rejected', async () => {
   const { actions, routes, calls } = harness(active);
@@ -206,5 +215,5 @@ test('personal defaults remain database-owned and placeholder examples stay gene
   const saved = fixture(); saved.seller.address = 'Private database address'; saved.notes = ['Private database note'];
   const merged = mergeWithPlaceholderDefaults(saved);
   assert.equal(merged.seller.address, saved.seller.address); assert.equal(merged.notes[0], saved.notes[0]);
-  assert.equal(getPlaceholderDefaults().seller.address, 'Your Address');
+  assert.equal(getPlaceholderDefaults().seller.address, '');
 });
