@@ -13,7 +13,8 @@ function load(file, mocks, names) {
   vm.runInContext(source + '\nthis.exports={' + names.join(',') + '};', context, { filename: file });
   return context.exports;
 }
-const validation = load('src/lib/invoiceValidation.ts', {}, ['parseInvoiceData', 'isRecordId']);
+const money = load('src/lib/utils.ts', {}, ['calculateTotals', 'cents', 'convertUSDToEUR']);
+const validation = load('src/lib/invoiceValidation.ts', money, ['parseInvoiceData', 'isRecordId']);
 const fixture = () => ({
   title: 'INVOICE', invoiceNumber: 'DEMO-1', issueDate: '2026-10-02', dueDate: '',
   seller: { name: 'Example Seller', address: 'Example Address', taxId: 'DEMO', email: 'seller@example.com', phone: '', website: '' },
@@ -216,4 +217,19 @@ test('personal defaults remain database-owned and placeholder examples stay gene
   const merged = mergeWithPlaceholderDefaults(saved);
   assert.equal(merged.seller.address, saved.seller.address); assert.equal(merged.notes[0], saved.notes[0]);
   assert.equal(getPlaceholderDefaults().seller.address, '');
+});
+
+test('[REQ-1] preview retains fractions and persisted credits round per line before tax', () => {
+  const data = fixture();
+  data.lineItems[0].amountEUR = 10.126;
+  data.lineItems.push({ ...data.lineItems[0], id: 'credit', amountEUR: -1.004 });
+  const preview = money.calculateTotals(data.lineItems, 21, 'preview');
+  assert.equal(preview.subtotalEUR, 10.126 - 1.004);
+  assert.equal(preview.taxAmountEUR, preview.subtotalEUR * 0.21);
+  const saved = validation.parseInvoiceData(data);
+  assert.equal(saved.subtotalEUR, 9.13);
+  assert.equal(saved.taxAmountEUR, 1.92);
+  assert.equal(saved.totalEUR, 11.05);
+  assert.equal(money.calculateTotals(saved.lineItems, 0, 'preview').totalEUR, 9.13);
+  assert.equal(money.convertUSDToEUR(11, 0.8511), 9.36);
 });

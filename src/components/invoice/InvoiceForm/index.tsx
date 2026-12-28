@@ -4,9 +4,8 @@ import { InvoiceData, LineItem, SellerInfo, ClientInfo } from "@/types/invoice";
 import {
   generateId,
   convertUSDToEUR,
-  calculateSubtotalEUR,
-  calculateTax,
-  calculateTotal,
+  calculateTotals,
+  previewTax,
 } from "@/lib/utils";
 
 import InvoiceInfoCard from "./InvoiceInfoCard";
@@ -67,17 +66,10 @@ export default function InvoiceForm({ data, onChange }: InvoiceFormProps) {
       return updated;
     });
 
-    // Recalculate totals
-    const subtotalEUR = calculateSubtotalEUR(newLineItems);
-    const taxAmountEUR = calculateTax(subtotalEUR, data.taxRate);
-    const totalEUR = calculateTotal(subtotalEUR, taxAmountEUR);
-
     onChange({
       ...data,
       lineItems: newLineItems,
-      subtotalEUR,
-      taxAmountEUR,
-      totalEUR,
+      ...calculateTotals(newLineItems, data.taxRate, "preview"),
     });
   };
 
@@ -95,16 +87,10 @@ export default function InvoiceForm({ data, onChange }: InvoiceFormProps) {
     if (data.lineItems.length <= 1) return;
 
     const newLineItems = data.lineItems.filter((item) => item.id !== id);
-    const subtotalEUR = calculateSubtotalEUR(newLineItems);
-    const taxAmountEUR = calculateTax(subtotalEUR, data.taxRate);
-    const totalEUR = calculateTotal(subtotalEUR, taxAmountEUR);
-
     onChange({
       ...data,
       lineItems: newLineItems,
-      subtotalEUR,
-      taxAmountEUR,
-      totalEUR,
+      ...calculateTotals(newLineItems, data.taxRate, "preview"),
     });
   };
 
@@ -113,9 +99,7 @@ export default function InvoiceForm({ data, onChange }: InvoiceFormProps) {
   // ============================================
 
   const updateTaxRate = (taxRate: number) => {
-    const taxAmountEUR = calculateTax(data.subtotalEUR, taxRate);
-    const totalEUR = calculateTotal(data.subtotalEUR, taxAmountEUR);
-    onChange({ ...data, taxRate, taxAmountEUR, totalEUR });
+    onChange({ ...data, taxRate, ...previewTax(data.subtotalEUR, taxRate) });
   };
 
   const updateExchangeRate = (exchangeRate: number) => {
@@ -125,18 +109,11 @@ export default function InvoiceForm({ data, onChange }: InvoiceFormProps) {
       amountEUR: convertUSDToEUR(item.amountUSD, exchangeRate),
     }));
 
-    // Recalculate totals
-    const subtotalEUR = calculateSubtotalEUR(newLineItems);
-    const taxAmountEUR = calculateTax(subtotalEUR, data.taxRate);
-    const totalEUR = calculateTotal(subtotalEUR, taxAmountEUR);
-
     onChange({
       ...data,
       exchangeRate,
       lineItems: newLineItems,
-      subtotalEUR,
-      taxAmountEUR,
-      totalEUR,
+      ...calculateTotals(newLineItems, data.taxRate, "preview"),
     });
   };
 

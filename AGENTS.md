@@ -61,7 +61,7 @@ src/
 │   ├── page.tsx            # Main invoice page
 │   └── globals.css         # Global styles + Tailwind
 ├── components/             # React components
-│   ├── InvoiceForm.tsx
+│   ├── invoice/InvoiceForm/index.tsx
 │   ├── InvoicePreview.tsx
 │   ├── InvoiceSelector.tsx # Dropdown to load saved invoices
 │   ├── SaveInvoiceButton.tsx
@@ -90,7 +90,7 @@ src/
 ## Code Style Guidelines
 
 ### File Naming
-- **Components:** PascalCase (`InvoiceForm.tsx`, `PrintButton.tsx`)
+- **Components:** PascalCase (`invoice/InvoiceForm/index.tsx`, `PrintButton.tsx`)
 - **Utilities/libs:** camelCase (`utils.ts`, `auth.ts`)
 - **Types:** camelCase (`invoice.ts`)
 
