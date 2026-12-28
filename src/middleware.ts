@@ -16,7 +16,7 @@ export async function middleware(request: NextRequest) {
   ];
   
   // Check if current path is public
-  const isPublicPath = publicPaths.some((path) => pathname.startsWith(path));
+  const isPublicPath = publicPaths.some((path) => pathname === path || pathname.startsWith(path + "/"));
   
   if (isPublicPath) {
     return NextResponse.next();
@@ -31,7 +31,6 @@ export async function middleware(request: NextRequest) {
   // If no token, redirect to login
   if (!token) {
     const loginUrl = new URL("/login", request.url);
-    loginUrl.searchParams.set("callbackUrl", pathname);
     return NextResponse.redirect(loginUrl);
   }
   

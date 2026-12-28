@@ -92,23 +92,23 @@ export const authOptions: NextAuthOptions = {
      * Enriches token with database user ID and role
      */
     async jwt({ token, user, trigger }) {
-      // On initial sign-in, trigger update, OR if userId is missing from token
-      // This handles edge cases like tokens created before DB was set up
-      if (user || trigger === "update" || !token.userId) {
-        const email = token.email || user?.email;
-        if (email) {
-          const dbUser = await getUserByEmail(email);
-          if (dbUser?.is_active) {
-            token.userId = dbUser.id;
-            token.role = dbUser.role;
-            // Update name from DB if available
-            if (dbUser.name) {
-              token.name = dbUser.name;
-            }
-          } else {
-            delete token.userId;
-            delete token.role;
-          }
+      // Only a new Google sign-in may establish a database identity.
+      if (user || trigger === "update") {
+        const email = user ? user.email : token.email;
+        const dbUser = user && email
+          ? await getUserByEmail(email)
+          : token.userId ? await getUserById(token.userId) : null;
+        if (
+          dbUser?.is_active && email &&
+          (user || dbUser.id === token.userId) &&
+          dbUser.email.toLowerCase() === email.toLowerCase()
+        ) {
+          token.userId = dbUser.id;
+          token.role = dbUser.role;
+          if (dbUser.name) token.name = dbUser.name;
+        } else {
+          delete token.userId;
+          delete token.role;
         }
       }
 
@@ -139,8 +139,15 @@ export const authOptions: NextAuthOptions = {
     },
   },
 
-  // Enable debug in development
-  debug: process.env.NODE_ENV === "development",
+  debug: false,
+  logger: {
+    error() {
+      console.error("Authentication error");
+    },
+    warn() {
+      console.warn("Authentication warning");
+    },
+  },
 };
 
 /**

@@ -5,6 +5,8 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { stripTypeScriptTypes } from 'node:module';
 
+const { TextDecoder, Request, URL, URLSearchParams } = globalThis;
+
 function load(file, mocks, names) {
   let source = stripTypeScriptTypes(fs.readFileSync(path.join(import.meta.dirname, '..', file), 'utf8'));
   source = source.replace(/^import[\s\S]*?;\s*$/gm, '').replace(/^export /gm, '');
@@ -43,6 +45,7 @@ function harness(user, session = { user: { id: 7, email: 'reviewer@example.com' 
   }, ['saveInvoiceAction', 'getInvoicesAction', 'loadInvoiceAction', 'deleteInvoiceAction']);
   const routes = load('src/app/api/user-defaults/route.ts', {
     ...validation,
+    TextDecoder,
     getCurrentUser: auth.getCurrentUser,
     getUserDefaultsFromDb: async id => { calls.push(['defaults-read', id]); return fixture(); },
     saveUserDefaults: async (id, data) => { calls.push(['defaults-write', id, data]); return true; },
@@ -52,6 +55,9 @@ function harness(user, session = { user: { id: 7, email: 'reviewer@example.com' 
   }, ['GET', 'PUT']);
   return { auth, actions, routes, calls };
 }
+const request = data => new Request('https://example.com/api/user-defaults', {
+  method: 'PUT', body: JSON.stringify(data),
+});
 const active = { id: 7, email: 'reviewer@example.com', role: 'user', is_active: true };
 
 for (const [label, user, session] of [
@@ -68,7 +74,7 @@ for (const [label, user, session] of [
     assert.equal(await actions.loadInvoiceAction(99), null);
     assert.equal((await actions.deleteInvoiceAction(99)).success, false);
     assert.equal((await routes.GET()).status, 401);
-    assert.equal((await routes.PUT({ json: async () => fixture() })).status, 401);
+    assert.equal((await routes.PUT(request(fixture()))).status, 401);
     assert.equal(calls.filter(c => c[0] !== 'authorization').length, 0);
   });
 }
@@ -83,7 +89,7 @@ test('active users retain owner-scoped CRUD and defaults', async () => {
   const get = await routes.GET();
   assert.equal(get.status, 200);
   assert.equal(get.headers['Cache-Control'], 'private, no-store');
-  assert.equal((await routes.PUT({ json: async () => fixture() })).status, 200);
+  assert.equal((await routes.PUT(request(fixture()))).status, 200);
   for (const call of calls.filter(c => c[0] !== 'authorization')) {
     assert.equal(call[['update', 'load', 'delete'].includes(call[0]) ? 2 : 1], 7);
   }
@@ -123,7 +129,7 @@ for (const [label, mutate] of [
     const data = fixture(); mutate(data);
     const { actions, routes, calls } = harness(active);
     assert.equal((await actions.saveInvoiceAction(data)).success, false);
-    assert.equal((await routes.PUT({ json: async () => data })).status, 400);
+    assert.equal((await routes.PUT(request(data))).status, 400);
     assert.equal(calls.filter(c => c[0] !== 'authorization').length, 0);
   });
 }
@@ -133,7 +139,7 @@ test('blank title is allowed only on templates', async () => {
   const data = { ...fixture(), title: ' ' };
   assert.equal((await actions.saveInvoiceAction(data)).success, false);
   assert.equal(calls.filter(c => c[0] !== 'authorization').length, 0);
-  assert.equal((await routes.PUT({ json: async () => data })).status, 200);
+  assert.equal((await routes.PUT(request(data))).status, 200);
   assert.equal(calls.at(-1)[0], 'defaults-write');
 });
 
@@ -144,7 +150,7 @@ test('invalid invoice IDs and malformed JSON are rejected', async () => {
     assert.equal(await actions.loadInvoiceAction(id), null);
     assert.equal((await actions.deleteInvoiceAction(id)).success, false);
   }
-  assert.equal((await routes.PUT({ json: async () => { throw new SyntaxError(); } })).status, 400);
+  assert.equal((await routes.PUT(new Request('https://example.com', { method: 'PUT', body: '{' }))).status, 400);
   assert.equal(calls.filter(c => c[0] !== 'authorization').length, 0);
 });
 
@@ -232,4 +238,98 @@ test('[REQ-1] preview retains fractions and persisted credits round per line bef
   assert.equal(saved.totalEUR, 11.05);
   assert.equal(money.calculateTotals(saved.lineItems, 0, 'preview').totalEUR, 9.13);
   assert.equal(money.convertUSDToEUR(11, 0.8511), 9.36);
+});
+
+test('session refresh cannot inherit a replacement account with the same email', async () => {
+  const { auth } = harness({ ...active, id: 8 });
+  const { jwt } = auth.authOptions.callbacks;
+  const token = await jwt({ token: { userId: 7, role: 'user', email: active.email }, trigger: 'update' });
+  assert.equal(token.userId, undefined);
+  assert.equal(token.role, undefined);
+  assert.equal((await jwt({ token })).userId, undefined);
+  assert.equal((await jwt({ token, trigger: 'update' })).userId, undefined);
+  assert.equal((await jwt({ token: {}, user: { email: active.email } })).userId, 8);
+});
+
+for (const environment of ['development', 'production']) {
+  test(`OAuth metadata stays out of ${environment} logs`, () => {
+    const output = [];
+    const capture = (...args) => output.push(args);
+    const { authOptions } = load('src/lib/auth.ts', {
+      GoogleProvider: options => options,
+      process: { env: { NODE_ENV: environment } },
+      console: { error: capture, warn: capture },
+    }, ['authOptions']);
+    assert.equal(authOptions.debug, false);
+    authOptions.logger.error('private', { message: 'private' });
+    authOptions.logger.warn('private');
+    assert.equal(output.length, 2);
+    assert.equal(JSON.stringify(output).includes('private'), false);
+  });
+}
+
+test('same-account session refresh keeps the ID and uses the current database role', async () => {
+  const { auth } = harness(active);
+  const token = await auth.authOptions.callbacks.jwt({
+    token: { userId: 7, role: 'admin', email: active.email }, trigger: 'update',
+  });
+  assert.equal(token.userId, 7);
+  assert.equal(token.role, 'user');
+});
+
+test('authenticated login ignores external callback destinations', async () => {
+  const { default: ts } = await import('typescript');
+  const source = fs.readFileSync(new URL('../src/app/login/page.tsx', import.meta.url), 'utf8');
+  const js = ts.transpileModule(source.replace(/^import .*$/gm, ''), {
+    compilerOptions: { jsx: ts.JsxEmit.React, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const destinations = [];
+  const navigate = url => destinations.push(url);
+  vm.runInNewContext(js.replace('export default ', '') + '\nLoginContent();', {
+    useTranslation: () => ({ t: key => key }),
+    useSession: () => ({ status: 'authenticated', data: {} }),
+    useRouter: () => ({ push: navigate, replace: navigate }),
+    useSearchParams: () => new URLSearchParams({ callbackUrl: 'https://example.org/' }),
+    useEffect: effect => effect(),
+    React: { createElement: () => null },
+  });
+  assert.deepEqual(destinations, ['/']);
+});
+
+test('oversized defaults are rejected before parsing or persistence', async () => {
+  const { routes, calls } = harness(active);
+  const data = { ...fixture(), extra: 'x'.repeat(1024 * 1024) };
+  assert.equal((await routes.PUT(request(data))).status, 413);
+  assert.equal(calls.some(([kind]) => kind === 'defaults-write'), false);
+});
+
+test('invoice reads, updates and deletes bind both invoice and owner in SQL', async () => {
+  const queries = [];
+  const db = load('src/lib/db.ts', {
+    sql: async (parts, ...values) => {
+      queries.push([parts.join('?'), values]);
+      return { rows: [], rowCount: 0 };
+    },
+  }, ['getInvoiceById', 'updateInvoice', 'deleteInvoice']);
+  assert.equal(await db.getInvoiceById(99, 7), null);
+  assert.equal(await db.updateInvoice(99, 7, fixture()), false);
+  assert.equal(await db.deleteInvoice(99, 7), false);
+  assert.equal(queries.length, 3);
+  for (const [sql, values] of queries) {
+    assert.match(sql, /WHERE id = \? AND user_id = \?/);
+    assert.deepEqual(values.slice(-2), [99, 7]);
+  }
+});
+
+test('all pages block framing and suppress referrer disclosure', async () => {
+  const source = fs.readFileSync(new URL('../next.config.ts', import.meta.url), 'utf8');
+  const config = vm.runInNewContext(stripTypeScriptTypes(source.replace(/^import .*$/gm, '')
+    .replace('export default nextConfig;', 'nextConfig;')));
+  const [rule] = await config.headers();
+  assert.equal(rule.source, '/:path*');
+  const headers = Object.fromEntries(rule.headers.map(({ key, value }) => [key, value]));
+  assert.match(headers['Content-Security-Policy'], /frame-ancestors 'none'/);
+  assert.equal(headers['X-Frame-Options'], 'DENY');
+  assert.equal(headers['Referrer-Policy'], 'no-referrer');
+  assert.equal(headers['X-Content-Type-Options'], 'nosniff');
 });

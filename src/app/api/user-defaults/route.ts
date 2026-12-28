@@ -28,9 +28,24 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+    const reader = request.body?.getReader();
+    if (!reader) return NextResponse.json({ error: "Missing body" }, { status: 400 });
     let body: unknown;
     try {
-      body = await request.json();
+      const decoder = new TextDecoder("utf-8", { fatal: true });
+      let size = 0;
+      let json = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > 1024 * 1024) {
+          await reader.cancel();
+          return NextResponse.json({ error: "Defaults too large" }, { status: 413 });
+        }
+        json += decoder.decode(value, { stream: true });
+      }
+      body = JSON.parse(json + decoder.decode());
     } catch {
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
