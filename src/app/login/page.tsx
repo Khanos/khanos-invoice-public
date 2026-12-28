@@ -68,7 +68,9 @@ function LoginContent() {
               <p className="text-red-700 text-sm text-center">
                 {error === "AccessDenied"
                   ? t("accessDenied")
-                  : t("signInError")}
+                  : error === "RegistrationFailed"
+                    ? t("registrationFailed")
+                    : t("signInError")}
               </p>
             </div>
           )}
@@ -108,7 +110,7 @@ function LoginContent() {
 
           {/* Footer */}
           <p className="mt-6 text-center text-xs text-gray-500">
-            {t("authorizedUsersOnly")}
+            {t("accountPrivacyNotice")}
           </p>
         </div>
       </div>
