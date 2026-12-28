@@ -58,25 +58,26 @@ export const authOptions: NextAuthOptions = {
       }
 
       // Use the verified provider identity, never a client-supplied email.
+      const email = user.email?.trim().toLowerCase();
       if (
-        !user.email?.trim() ||
+        !email || email.length > 320 || !/^[^\s@]+@[^\s@]+$/.test(email) ||
         !profile ||
         !("email_verified" in profile) ||
         profile.email_verified !== true ||
         typeof profile.email !== "string" ||
-        profile.email.trim().toLowerCase() !== user.email.trim().toLowerCase()
+        profile.email.trim().toLowerCase() !== email
       ) {
         return "/login?error=AccessDenied";
       }
 
       const dbUser = await getOrCreateGoogleUser(
-        user.email,
+        email,
         user.name?.slice(0, 200) ?? null
       );
 
       // Database failures deny access; existing disabled accounts stay disabled.
       if (!dbUser) {
-        return "/login?error=AccessDenied";
+        return "/login?error=RegistrationFailed";
       }
 
       // User must be active
@@ -93,8 +94,8 @@ export const authOptions: NextAuthOptions = {
      */
     async jwt({ token, user, trigger }) {
       // Only a new Google sign-in may establish a database identity.
+      const email = user ? user.email?.trim().toLowerCase() : token.email;
       if (user || trigger === "update") {
-        const email = user ? user.email : token.email;
         const dbUser = user && email
           ? await getUserByEmail(email)
           : token.userId ? await getUserById(token.userId) : null;
@@ -114,7 +115,7 @@ export const authOptions: NextAuthOptions = {
 
       // Always include basic info
       if (user) {
-        token.email = user.email;
+        token.email = email;
         token.name = token.name || user.name;
         token.picture = user.image;
       }

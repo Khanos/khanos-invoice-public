@@ -45,8 +45,9 @@ export const translations = {
     // Login Page
     signInToAccess: "Sign in to access your private invoice tool",
     signInWithGoogle: "Sign in with Google",
-    authorizedUsersOnly: "Anyone can sign in with Google. Your invoices and defaults stay private.",
+    accountPrivacyNotice: "Anyone can sign in with Google. Your invoices and defaults stay private.",
     accessDenied: "Sign-in denied. Your Google email must be verified and your account active.",
+    registrationFailed: "We couldn't set up your invoice account. Please try again.",
     signInError: "An error occurred during sign in. Please try again.",
 
     // Invoice Form - Section Headers
@@ -148,8 +149,9 @@ export const translations = {
     // Login Page
     signInToAccess: "Inicia sesión para acceder a tu herramienta de facturas",
     signInWithGoogle: "Iniciar sesión con Google",
-    authorizedUsersOnly: "Cualquier persona puede iniciar sesión con Google. Tus facturas y valores predeterminados son privados.",
+    accountPrivacyNotice: "Cualquier persona puede iniciar sesión con Google. Tus facturas y valores predeterminados son privados.",
     accessDenied: "Acceso denegado. Tu correo de Google debe estar verificado y tu cuenta activa.",
+    registrationFailed: "No pudimos preparar tu cuenta de facturación. Vuelve a intentarlo.",
     signInError: "Ocurrió un error durante el inicio de sesión. Por favor, inténtalo de nuevo.",
 
     // Invoice Form - Section Headers
